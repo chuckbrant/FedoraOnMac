@@ -1,0 +1,540 @@
+# Fedora Linux on MacBook Pro A1502 (Early 2015)
+
+A complete step-by-step guide for installing Fedora Linux on a **MacBook Pro 13" Early 2015 (MacBookPro12,1 / A1502)** as the sole operating system — no macOS, no dual boot.
+
+**Hardware this guide targets:**
+- Model: MacBook Pro 13-inch, Early 2015 (A1502)
+- CPU: Intel Core i5-5257U or i7-5557U (Broadwell, 5th gen)
+- GPU: Intel Iris Graphics 6100 (integrated only — this is *not* the dGPU model)
+- RAM: 8 GB
+- Storage: 256 GB PCIe SSD (Apple proprietary connector)
+- WiFi/BT: Broadcom BCM43602 (PCI ID: `14e4:43ba`)
+- Camera: Broadcom ISP over PCIe (NOT a standard USB camera)
+- Ports: 2× USB-A, 2× Thunderbolt 2, HDMI, MagSafe 2, SD card slot
+- No T2 chip, no Apple Silicon — standard Intel EFI
+
+---
+
+## What Works, What Needs Drivers, What Doesn't
+
+| Component | Status |
+|---|---|
+| Boot / EFI | ✅ Works (needs rEFInd for reliability) |
+| CPU / RAM | ✅ Works |
+| NVMe SSD | ✅ Works (needs kernel params for suspend) |
+| Intel Iris 6100 GPU | ✅ Works (i915) |
+| HDMI out | ✅ Works |
+| SD card reader | ✅ Works |
+| USB-A ports | ✅ Works |
+| Keyboard | ✅ Works (fn key behavior configurable) |
+| Trackpad | ✅ Works (tap-to-click, gestures) |
+| Headphone jack / mic | ✅ Works |
+| Fan control | ✅ Works (mbpfan package) |
+| Bluetooth | ✅ Works |
+| Built-in speakers | ⚠️ Needs DKMS audio driver |
+| WiFi (BCM43602) | ⚠️ Needs RPM Fusion proprietary driver |
+| FaceTime HD camera | ⚠️ Needs DKMS driver + firmware |
+| Suspend / resume | ⚠️ Needs kernel parameters |
+| MagSafe charge LED | ❌ Always off in Linux |
+| Thunderbolt 2 protocol | ❌ Not fully supported |
+| H.264 hardware decode | ⚠️ Needs codec swap |
+
+---
+
+## Prerequisites
+
+- A USB drive, **8 GB or larger**
+- Temporary internet for the MacBook during post-install setup — **WiFi won't work immediately**. Use one of:
+  - Android phone via USB tethering (easiest — Linux detects it as ethernet automatically)
+  - iPhone via USB tethering (requires `ipheth` driver — Android is simpler)
+  - USB-to-Ethernet adapter
+- A second computer (Mac, Linux, or Windows) to create the bootable USB
+
+---
+
+## Step 1 — Download Fedora
+
+Download the latest **Fedora Workstation** ISO from [fedoraproject.org](https://fedoraproject.org/workstation/download/).
+
+As of this writing the current version is **Fedora Workstation 45** (~2.7 GB).
+
+Verify the checksum after download:
+```bash
+# On macOS
+shasum -a 256 Fedora-Workstation-Live-45-*.x86_64.iso
+# Compare against the CHECKSUM file from the Fedora download page
+```
+
+---
+
+## Step 2 — Create the Bootable USB
+
+### On macOS
+
+```bash
+# List disks to find your USB drive (look for the size matching your drive)
+diskutil list
+
+# Unmount the USB (replace N with your disk number)
+diskutil unmountDisk /dev/diskN
+
+# Write the ISO — use /dev/rdiskN (raw) for speed, it's ~6× faster
+sudo dd if=Fedora-Workstation-Live-45-*.x86_64.iso \
+        of=/dev/rdiskN \
+        bs=1m \
+        status=progress
+
+# Eject when done
+diskutil eject /dev/diskN
+```
+
+> ⚠️ **Double-check the disk number** before running `dd`. Writing to the wrong disk is unrecoverable.
+
+**GUI alternative:** Download [Fedora Media Writer](https://fedoraproject.org/en/workstation/download/) for macOS and use the "Custom image" option.
+
+### On Linux
+
+```bash
+# Find your USB device
+lsblk
+
+# Write ISO (replace sdX with your USB device — NOT a partition like sdX1)
+sudo dd if=Fedora-Workstation-Live-45-*.x86_64.iso \
+        of=/dev/sdX \
+        bs=4M \
+        status=progress \
+        conv=fsync
+```
+
+---
+
+## Step 3 — Install rEFInd (Do This Before Wiping macOS)
+
+Apple's EFI implementation is quirky. Without rEFInd, GRUB will likely fail to present a boot menu after install, leaving you unable to boot. Install rEFInd **from macOS** before you wipe it.
+
+1. Download the rEFInd binary ZIP from [rodsbooks.com/refind/getting.html](https://www.rodsbooks.com/refind/getting.html)
+2. Unzip it to your Desktop
+3. Open **System Preferences → Security & Privacy → Privacy** and temporarily allow apps from anywhere, OR disable SIP:
+   - Restart, hold `Cmd+R` to enter macOS Recovery
+   - Open Terminal in Recovery
+   - Run: `csrutil disable`
+   - Reboot back into macOS
+4. Open Terminal in macOS and run:
+   ```bash
+   cd ~/Desktop/refind-bin-*/
+   ./refind-install
+   ```
+5. Reboot — you should see the rEFInd boot picker with a graphical menu
+
+rEFInd auto-detects EFI bootloaders. After Fedora is installed, it will appear in the rEFInd menu automatically.
+
+---
+
+## Step 4 — Boot the Live USB
+
+1. Plug in your USB drive
+2. Power on (or restart) the MacBook
+3. Immediately hold the **Option (⌥)** key
+4. When the boot picker appears, select **EFI Boot** (the orange drive icon)
+5. At the GRUB menu, select **"Start Fedora-Workstation-Live"**
+
+If the screen goes black after selecting the live environment, press `e` at the GRUB menu and add `nomodeset` to the kernel line temporarily to get in. This is usually not needed on the A1502 (Intel GPU only), but noted just in case.
+
+---
+
+## Step 5 — Install Fedora
+
+1. Click **Install to Hard Drive** from the live desktop
+2. Select your language and keyboard layout
+3. Under **Installation Destination**, select the internal SSD
+4. Choose **"Automatic"** partitioning — Anaconda will create:
+   - 512 MB EFI partition (FAT32)
+   - 1 GB `/boot` (ext4)
+   - 8 GB swap
+   - Remaining space as root (Btrfs — keep the default)
+
+   > Fedora defaults to **Btrfs** for root. Keep it — it gives you automatic snapshots and rollback capability, and it's well-tested in Fedora.
+
+5. Click **"Reclaim Space"** and confirm you want to wipe the drive (this is permanent — macOS will be gone)
+6. Set up your user account and begin installation
+7. Reboot when prompted, remove the USB when asked
+
+---
+
+## Step 6 — First Boot & Getting Online
+
+After reboot, rEFInd should show a Fedora entry — select it.
+
+You will not have WiFi yet. Connect your Android phone via USB and enable **USB tethering** (Settings → Network & Internet → Hotspot & Tethering → USB Tethering). Linux detects it as an ethernet interface automatically — no driver install needed.
+
+Confirm you have internet:
+```bash
+ping -c 3 fedoraproject.org
+```
+
+---
+
+## Step 7 — WiFi: Broadcom BCM43602
+
+The BCM43602 uses the `brcmfmac` driver in mainline Linux, but 5 GHz is unreliable. The proprietary `akmod-wl` driver from RPM Fusion gives full dual-band operation.
+
+### Identify the chip
+
+```bash
+lspci -vnn | grep -i network
+# Expected: Network controller [0280]: Broadcom Inc. BCM43602 802.11ac [14e4:43ba]
+```
+
+### Install RPM Fusion and the driver
+
+```bash
+# Enable RPM Fusion (nonfree)
+sudo dnf install \
+  https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-$(rpm -E %fedora).noarch.rpm
+
+# Install the Broadcom driver and kernel headers
+sudo dnf install akmod-wl kernel-devel-$(uname -r)
+
+# Wait for the kernel module to build (~1–2 min)
+sudo akmods --force
+```
+
+### Blacklist conflicting open-source drivers
+
+```bash
+sudo tee /etc/modprobe.d/broadcom-wl.conf << 'EOF'
+blacklist b43
+blacklist b43legacy
+blacklist brcmsmac
+blacklist brcmfmac
+blacklist ssb
+blacklist bcma
+blacklist bcm43xx
+EOF
+```
+
+### Load wl at boot
+
+```bash
+echo "wl" | sudo tee /etc/modules-load.d/wl.conf
+sudo reboot
+```
+
+After reboot, WiFi should appear in GNOME's network menu. If wl is built but WiFi still doesn't appear:
+```bash
+sudo modprobe wl
+```
+
+### Fix MAC address randomization (prevents reconnection failures)
+
+```bash
+sudo tee /etc/NetworkManager/conf.d/wifi-rand-mac.conf << 'EOF'
+[device]
+wifi.scan-rand-mac-address=no
+[connection]
+wifi.cloned-mac-address=permanent
+EOF
+sudo systemctl restart NetworkManager
+```
+
+### 5 GHz / WPA3 fix (if 5 GHz networks don't appear after connecting)
+
+```bash
+# For a specific network:
+nmcli connection modify "YourNetworkName" wifi-sec.key-mgmt wpa-psk wifi-sec.pmf disable
+nmcli connection up "YourNetworkName"
+```
+
+---
+
+## Step 8 — Audio: Built-in Speakers
+
+Headphone jack and microphone work immediately. **Built-in speakers do not** — the CS8409 codec bridges to a MAX98706 amplifier that needs an out-of-tree driver.
+
+```bash
+# Install build dependencies
+sudo dnf install git gcc kernel-devel make patch wget dkms
+
+# Clone and install the driver
+git clone https://github.com/davidjo/snd_hda_macbookpro.git
+cd snd_hda_macbookpro/
+
+# -i flag installs via DKMS so it rebuilds automatically on kernel updates
+sudo ./install.cirrus.driver.sh -i
+
+sudo reboot
+```
+
+After reboot, open **Settings → Sound** and select "Built-in Audio" — speakers should now work.
+
+**Optional:** Install **Easy Effects** (from GNOME Software) and load a speaker EQ profile to compensate for the small laptop drivers — the difference is noticeable.
+
+---
+
+## Step 9 — FaceTime HD Camera
+
+The camera on this model is a Broadcom ISP chip (`14e4:1570`) connected over PCIe — it is **not** a USB UVC device and does not work with standard video drivers. It needs the `facetimehd` DKMS driver.
+
+### Install the driver
+
+```bash
+sudo dnf install dkms kernel-devel gcc make
+
+git clone --depth 1 https://github.com/patjak/bcwc_pcie.git
+sudo cp -r bcwc_pcie /usr/src/facetimehd-0.7.0.1
+sudo dkms add facetimehd/0.7.0.1
+sudo dkms build facetimehd/0.7.0.1
+sudo dkms install facetimehd/0.7.0.1
+```
+
+### Download firmware (legal — fetched from Apple's servers)
+
+```bash
+git clone --depth 1 https://github.com/patjak/facetimehd-firmware.git
+cd facetimehd-firmware
+sudo ./facetimehd-firmware-install.sh
+```
+
+### Load the module and make it persistent
+
+```bash
+sudo modprobe facetimehd
+ls /dev/video0   # should appear
+
+echo "facetimehd" | sudo tee /etc/modules-load.d/facetimehd.conf
+
+# Add to initramfs so it loads early
+echo 'add_drivers+=" facetimehd "' | sudo tee /etc/dracut.conf.d/facetimehd.conf
+sudo dracut --force
+```
+
+Test the camera:
+```bash
+sudo dnf install cheese
+cheese
+```
+
+---
+
+## Step 10 — Fan Control
+
+```bash
+sudo dnf install mbpfan
+sudo systemctl enable --now mbpfan
+```
+
+`mbpfan` is in the official Fedora repos. It reads from `coretemp` and controls the fan via `applesmc` — both modules load automatically on Apple hardware.
+
+Verify:
+```bash
+lsmod | grep -e applesmc -e coretemp
+systemctl status mbpfan
+```
+
+**Optional tuning** — edit `/etc/mbpfan.conf`:
+```ini
+[general]
+min_fan1_speed = 2000
+max_fan1_speed = 6200
+low_temp = 63
+high_temp = 66
+max_temp = 86
+polling_interval = 7
+```
+
+Restart after any config change: `sudo systemctl restart mbpfan`
+
+---
+
+## Step 11 — Keyboard & Trackpad
+
+### Fix fn key behavior
+
+By default, F1–F12 act as special keys (brightness, volume, etc.) without pressing Fn. To flip this so F1–F12 behave as standard function keys by default:
+
+```bash
+echo 2 | sudo tee /sys/module/hid_apple/parameters/fnmode
+echo 'options hid_apple fnmode=2' | sudo tee /etc/modprobe.d/hid_apple.conf
+```
+
+Values: `0` = media keys default, `2` = function keys default.
+
+### Trackpad
+
+Tap-to-click and natural scroll are configurable in **Settings → Mouse & Touchpad**, or via terminal:
+
+```bash
+gsettings set org.gnome.desktop.peripherals.touchpad tap-to-click true
+gsettings set org.gnome.desktop.peripherals.touchpad natural-scroll true
+```
+
+Three-finger gestures work natively via GNOME's libinput integration.
+
+---
+
+## Step 12 — Suspend / Resume & Kernel Parameters
+
+The Apple NVMe controller does not properly reinitialize after suspend without fixes. Apply these kernel parameters:
+
+```bash
+sudo grubby --update-kernel=ALL --args="\
+  nvme_core.default_ps_max_latency_us=0 \
+  nvme.noacpi=1 \
+  mem_sleep_default=s2idle \
+  acpi_backlight=native \
+  video.use_native_backlight=1 \
+  i915.enable_dpcd_backlight=1"
+
+sudo reboot
+```
+
+These parameters:
+- `nvme_core.default_ps_max_latency_us=0` + `nvme.noacpi=1` — fix NVMe wake-from-sleep
+- `mem_sleep_default=s2idle` — use the most compatible suspend mode
+- `acpi_backlight=native` + `video.use_native_backlight=1` + `i915.enable_dpcd_backlight=1` — fix brightness controls
+
+### Fix spurious wakeups (lid close immediately waking)
+
+```bash
+sudo tee /etc/systemd/system/suspend-fix.service << 'EOF'
+[Unit]
+Description=Disable LID0 and XHC1 wakeup on suspend
+Before=sleep.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c "echo LID0 > /proc/acpi/wakeup; echo XHC1 > /proc/acpi/wakeup"
+RemainAfterExit=yes
+
+[Install]
+WantedBy=sleep.target
+EOF
+
+sudo systemctl enable suspend-fix.service
+```
+
+---
+
+## Step 13 — Screen & Keyboard Backlight
+
+**Screen brightness:** `Fn+F1` / `Fn+F2` work after the kernel parameters from Step 12 are applied.
+
+**Keyboard backlight:**
+```bash
+sudo dnf install brightnessctl
+brightnessctl -d "smc::kbd_backlight" set 50%
+brightnessctl -d "smc::kbd_backlight" set 0    # off
+```
+
+---
+
+## Step 14 — Power Management (Optional but Recommended)
+
+Fedora ships `power-profiles-daemon` by default. If you want TLP for more granular battery control, replace it:
+
+```bash
+sudo dnf remove power-profiles-daemon
+sudo dnf install tlp tlp-rdw
+sudo systemctl enable --now tlp
+```
+
+TLP works automatically after installation with good defaults. Run `sudo tlp-stat` to view current power state.
+
+---
+
+## Step 15 — Hardware Video Decode
+
+Intel Iris 6100 supports hardware-accelerated H.264. Fedora ships a driver that doesn't expose the right VA-API for this GPU. Fix it:
+
+```bash
+# Enable RPM Fusion free (if not already done)
+sudo dnf install \
+  https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm
+
+# Swap the driver
+sudo dnf remove libva-intel-media-driver
+sudo dnf install libva-intel-driver libavcodec-freeworld
+```
+
+---
+
+## Step 16 — Bluetooth
+
+Bluetooth uses the same BCM43602 chip. With `akmod-wl` blacklisting `brcmfmac`, Bluetooth continues to work through the `btusb` driver independently.
+
+Verify it's working:
+```bash
+rfkill list
+systemctl status bluetooth
+```
+
+If Bluetooth is soft-blocked: `rfkill unblock bluetooth`
+
+Pairing works normally via **Settings → Bluetooth**.
+
+---
+
+## Verification Checklist
+
+After completing all steps, verify each component:
+
+```bash
+# WiFi
+nmcli device status
+
+# Audio (speakers)
+paplay /usr/share/sounds/freedesktop/stereo/complete.oga
+
+# Camera
+ls /dev/video0
+ffmpeg -f v4l2 -i /dev/video0 -vframes 1 /tmp/test.jpg && echo "Camera OK"
+
+# Fan control
+systemctl status mbpfan
+cat /sys/devices/platform/applesmc.768/fan1_input   # should show RPM
+
+# Keyboard backlight
+brightnessctl -d "smc::kbd_backlight" g
+
+# Suspend (test)
+systemctl suspend
+# Wake with power button — should resume within a few seconds
+
+# Hardware video decode
+vainfo | grep H264
+```
+
+---
+
+## Troubleshooting
+
+**GRUB doesn't appear after install / boots to black screen**
+rEFInd was not installed before wiping macOS. Boot from the live USB, chroot into the installed system, and run `grub2-install` targeting the EFI partition. Or reinstall rEFInd from a live environment.
+
+**WiFi shows in network list but can't connect**
+Run `sudo modprobe wl` and check `dmesg | grep wl` for errors. Ensure all conflicting modules are blacklisted per Step 7.
+
+**No sound from speakers after audio driver install**
+In **Settings → Sound → Output**, make sure "Built-in Audio" with "Analog Stereo Output" or "Speaker" is selected, not headphones.
+
+**Screen goes black on lid close but doesn't sleep**
+Recheck the suspend-fix service is enabled: `systemctl is-enabled suspend-fix.service`
+
+**Camera not found at /dev/video0**
+Run `sudo modprobe facetimehd` and check `dmesg | tail -30` for firmware load errors. Confirm firmware files are in `/usr/lib/firmware/facetimehd/`.
+
+**Fn keys not working as expected**
+Confirm `fnmode` setting persisted: `cat /sys/module/hid_apple/parameters/fnmode`
+
+---
+
+## References
+
+- [snd_hda_macbookpro](https://github.com/davidjo/snd_hda_macbookpro) — CS8409 audio driver
+- [bcwc_pcie (facetimehd)](https://github.com/patjak/bcwc_pcie) — FaceTime camera driver
+- [facetimehd-firmware](https://github.com/patjak/facetimehd-firmware) — camera firmware installer
+- [mbpfan](https://github.com/linux-on-mac/mbpfan) — fan control daemon
+- [rEFInd bootloader](https://www.rodsbooks.com/refind/) — EFI boot manager
+- [RPM Fusion](https://rpmfusion.org) — Broadcom driver source
+- [Arch Linux Wiki: Mac](https://wiki.archlinux.org/title/Mac) — excellent general Linux-on-Mac reference
+- [lakotamm/Macbook_Pro_Early_2015_A1502_Linux_Fedora](https://github.com/lakotamm/Macbook_Pro_Early_2015_A1502_Linux_Fedora) — Fedora-specific A1502 notes
