@@ -642,6 +642,99 @@ Confirm `fnmode` setting persisted: `cat /sys/module/hid_apple/parameters/fnmode
 
 ---
 
+## Step 17 — Desktop Customization (macOS-like GNOME)
+
+Fedora Workstation ships GNOME, which is already the closest Linux desktop to macOS — minimal window chrome, gesture-driven, clean app launcher. These steps bring it closer visually and behaviorally.
+
+### Install tools
+
+```bash
+sudo dnf install gnome-tweaks gnome-extensions-app
+
+# Inter font (closest free equivalent to macOS San Francisco)
+sudo dnf install rsms-inter-fonts
+
+# Flameshot (macOS-style screenshot with annotation)
+sudo dnf install flameshot
+```
+
+### Install WhiteSur theme and icons
+
+```bash
+# Download WhiteSur GTK theme
+git clone https://github.com/vinceliuice/WhiteSur-gtk-theme.git /tmp/WhiteSur-gtk-theme
+cd /tmp/WhiteSur-gtk-theme && ./install.sh
+
+# Download WhiteSur icon theme
+git clone https://github.com/vinceliuice/WhiteSur-icon-theme.git /tmp/WhiteSur-icon-theme
+cd /tmp/WhiteSur-icon-theme && ./install.sh
+```
+
+### Install GNOME extensions
+
+```bash
+# Install extension manager CLI helper
+sudo dnf install gnome-shell-extension-tool
+
+# Dash-to-Dock (persistent Mac-style dock at the bottom)
+sudo dnf install gnome-shell-extension-dash-to-dock
+
+# AppIndicator (system tray in top bar)
+sudo dnf install gnome-shell-extension-appindicator
+
+# Enable extensions
+gnome-extensions enable dash-to-dock@micxgx.gmail.com
+gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com
+```
+
+> Some extensions require a GNOME Shell restart: press `Alt+F2`, type `r`, press Enter (X11 only). On Wayland, log out and back in.
+
+### Apply theme and fonts
+
+```bash
+# Set GTK theme
+gsettings set org.gnome.desktop.interface gtk-theme 'WhiteSur-Light'
+
+# Set icon theme
+gsettings set org.gnome.desktop.interface icon-theme 'WhiteSur'
+
+# Set font
+gsettings set org.gnome.desktop.interface font-name 'Inter 11'
+gsettings set org.gnome.desktop.interface document-font-name 'Inter 11'
+gsettings set org.gnome.desktop.interface monospace-font-name 'Source Code Pro 10'
+```
+
+### Configure Dash-to-Dock (Mac-like behavior)
+
+```bash
+# Position at bottom, auto-hide, Mac-style click behavior
+gsettings set org.gnome.shell.extensions.dash-to-dock dock-position 'BOTTOM'
+gsettings set org.gnome.shell.extensions.dash-to-dock autohide true
+gsettings set org.gnome.shell.extensions.dash-to-dock intellihide true
+gsettings set org.gnome.shell.extensions.dash-to-dock dash-max-icon-size 48
+gsettings set org.gnome.shell.extensions.dash-to-dock click-action 'minimize-or-previews'
+gsettings set org.gnome.shell.extensions.dash-to-dock show-trash false
+```
+
+### Miscellaneous tweaks
+
+```bash
+# Show battery percentage
+gsettings set org.gnome.desktop.interface show-battery-percentage true
+
+# Enable tap-to-click and natural scroll (if not already set)
+gsettings set org.gnome.desktop.peripherals.touchpad tap-to-click true
+gsettings set org.gnome.desktop.peripherals.touchpad natural-scroll true
+
+# Workspaces on all monitors (like macOS Spaces)
+gsettings set org.gnome.mutter workspaces-only-on-primary false
+
+# Button layout: close/minimize/maximize on left, Mac-style
+gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:'
+```
+
+---
+
 ## Remote Access Setup (SSH for Assisted Install)
 
 If you want to SSH into the Fedora machine from another computer to run the post-install steps remotely (e.g., via Claude Code), do this immediately after first boot:
