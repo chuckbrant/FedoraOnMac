@@ -819,6 +819,99 @@ sudo dnf install \
 
 ---
 
+## Step 19 — iCloud Contacts & Calendar
+
+GNOME has native CardDAV (contacts) and CalDAV (calendar) support. You can sync your iCloud contacts and calendar directly — no browser required.
+
+### Prerequisites: generate an app-specific password
+
+Apple requires an app-specific password when 2FA is enabled (which it almost certainly is). Generate one at **appleid.apple.com → Sign-In and Security → App-Specific Passwords**. You'll use this instead of your Apple ID password below.
+
+### iCloud Calendar (CalDAV)
+
+```bash
+# Install GNOME Calendar if not already present
+sudo dnf install gnome-calendar
+```
+
+Then in **Settings → Online Accounts → Add Account**, there is no iCloud option by default. Add it manually via GNOME Calendar or Thunderbird (see below).
+
+**Manual CalDAV setup in Thunderbird (recommended — most reliable):**
+
+```bash
+sudo dnf install thunderbird
+```
+
+In Thunderbird → Calendar → New Calendar → On the Network → CalDAV:
+- URL: `https://caldav.icloud.com`
+- Username: your Apple ID email
+- Password: the app-specific password generated above
+
+Thunderbird will auto-discover your iCloud calendars. They sync bidirectionally — events you add on the MacBook appear on your iPhone and Mac mini.
+
+### iCloud Contacts (CardDAV)
+
+```bash
+# GNOME Contacts reads from CardDAV sources
+sudo dnf install gnome-contacts
+```
+
+GNOME Contacts doesn't have a built-in CardDAV setup UI. Use Thunderbird (which handles both):
+
+In Thunderbird → Address Book → New Address Book → CardDAV:
+- URL: `https://carddav.icloud.com`
+- Username: your Apple ID email
+- Password: app-specific password
+
+Or add it via the terminal with **vdirsyncer** for a command-line sync approach:
+
+```bash
+pip install vdirsyncer
+
+# Configure ~/.config/vdirsyncer/config
+cat > ~/.config/vdirsyncer/config << 'EOF'
+[general]
+status_path = "~/.local/share/vdirsyncer/status/"
+
+[pair icloud_contacts]
+a = "icloud_contacts_local"
+b = "icloud_contacts_remote"
+collections = ["from b"]
+conflict_resolution = "b wins"
+
+[storage icloud_contacts_local]
+type = "filesystem"
+path = "~/.local/share/contacts/"
+fileext = ".vcf"
+
+[storage icloud_contacts_remote]
+type = "carddav"
+url = "https://carddav.icloud.com"
+username = "your@apple.id"
+password = "your-app-specific-password"
+EOF
+
+vdirsyncer discover icloud_contacts
+vdirsyncer sync icloud_contacts
+```
+
+### iCloud Mail (IMAP)
+
+iCloud Mail works with any standard IMAP client:
+
+| Setting | Value |
+|---|---|
+| IMAP server | `imap.mail.me.com` |
+| IMAP port | `993` (SSL) |
+| SMTP server | `smtp.mail.me.com` |
+| SMTP port | `587` (STARTTLS) |
+| Username | your full iCloud email |
+| Password | app-specific password |
+
+Add this in Thunderbird's account setup and it works like any other IMAP account.
+
+---
+
 ## Remote Access Setup (SSH for Assisted Install)
 
 If you want to SSH into the Fedora machine from another computer to run the post-install steps remotely (e.g., via Claude Code), do this immediately after first boot:
