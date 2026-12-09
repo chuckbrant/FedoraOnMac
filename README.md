@@ -79,7 +79,9 @@ Or open **Apple menu → About This Mac → System Report → Power**. Look for:
 - `Replace Soon` — capacity is declining, plan for replacement
 - `Replace Now` / `Service Battery` — replace before or immediately after install
 
-> If you see anything other than `Normal`, order a replacement battery now. The A1502 uses the **A1493** battery. iFixit sells them with the required pentalobe and tri-wing screwdrivers included. Replacement is straightforward (about 20 minutes).
+> If you see anything other than `Normal`, order a replacement battery now. The Early 2015 A1502 uses the **A1582** battery (the 2013/2014 A1502 uses the A1493 — different part). iFixit sells them with the required pentalobe and tri-wing screwdrivers included. Replacement is straightforward (about 20 minutes).
+
+**Check for battery swelling before you open the case.** A swollen battery on this model pushes upward against the trackpad from below, which causes symptoms that look like separate hardware failures: random reboots, unresponsive keyboard, and an erratic or non-tracking trackpad — all at once. If you're experiencing any of these before install and suspect a software or driver problem, check the battery first. Turn the machine over: if the bottom case is bowing or the trackpad has unusual resistance, the battery is swollen and should be replaced before continuing.
 
 ---
 
@@ -115,7 +117,19 @@ echo "Battery health: $(awk "BEGIN {printf \"%.1f%%\", ($FULL/$DESIGN)*100}")"
 cat /sys/class/power_supply/BAT0/cycle_count
 ```
 
-If health is below ~80%, order the **A1493** battery before or alongside proceeding with this guide. The install will work fine — this is just about whether the hardware is worth the effort.
+If health is below ~80%, order the **A1582** battery before or alongside proceeding with this guide. The install will work fine — this is just about whether the hardware is worth the effort.
+
+---
+
+## Before You Wipe — Deauthorize Apple ID
+
+If you have an Apple ID signed in on this Mac, deauthorize it **before** erasing the drive. macOS ties purchases and iCloud data to hardware authorizations, and once the drive is wiped you cannot do this retroactively.
+
+In macOS:
+1. **Apple menu → System Preferences → Apple ID → Overview → Sign Out** — this deregisters the machine from iCloud, Find My Mac, and iMessage
+2. **iTunes / Music → Account → Deauthorize This Computer** — frees one of your 5 device slots for Apple purchases
+
+If you skip this, your Apple ID is effectively still tied to the hardware by serial number until you sign in on another device and remove it from account.apple.com. It's not a blocker — just easier to do now.
 
 ---
 
@@ -210,6 +224,8 @@ If the screen goes black after selecting the live environment, press `e` at the 
 ---
 
 ## Step 5 — Install Fedora
+
+> **Test before you commit.** The live environment is a fully running Fedora install. Before clicking "Install to Hard Drive," spend 5–10 minutes using it — open a terminal, check that the keyboard and trackpad feel right, confirm the display looks normal. This costs nothing and rules out a hardware problem before the drive is wiped.
 
 1. Click **Install to Hard Drive** from the live desktop
 2. Select your language and keyboard layout
