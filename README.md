@@ -642,6 +642,45 @@ Confirm `fnmode` setting persisted: `cat /sys/module/hid_apple/parameters/fnmode
 
 ---
 
+## Remote Access Setup (SSH for Assisted Install)
+
+If you want to SSH into the Fedora machine from another computer to run the post-install steps remotely (e.g., via Claude Code), do this immediately after first boot:
+
+```bash
+# 1. Enable SSH server
+sudo systemctl enable --now sshd
+
+# 2. Find your IP address
+ip addr show | grep 'inet '
+
+# 3. Set a root password (Fedora locks root by default)
+sudo passwd root
+
+# 4. Allow root SSH login temporarily
+sudo sed -i 's/#PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config
+sudo systemctl restart sshd
+```
+
+Then from your other machine, copy your SSH public key over:
+```bash
+ssh-copy-id root@<fedora-ip>
+```
+
+After that you can SSH in as root and run all remaining steps remotely.
+
+### Cleanup — disable root SSH when done
+
+Once the install is complete, lock root SSH back down:
+
+```bash
+sudo sed -i 's/PermitRootLogin yes/PermitRootLogin no/' /etc/ssh/sshd_config
+sudo systemctl restart sshd
+```
+
+This is safe to do after `ssh-copy-id` since your regular user can still SSH in and use `sudo`.
+
+---
+
 ## References
 
 - [snd_hda_macbookpro](https://github.com/davidjo/snd_hda_macbookpro) — CS8409 audio driver
