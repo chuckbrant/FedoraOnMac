@@ -304,6 +304,31 @@ EOF
 sudo systemctl restart NetworkManager
 ```
 
+### "Can see networks but authentication always fails" (kernel 6.10+ wpa_supplicant conflict)
+
+As of kernel 6.10, `wpa_supplicant` conflicts with this Broadcom chip — you can see SSIDs but every connection attempt fails as if the password is wrong (even when it isn't). The fix is switching NetworkManager's WiFi backend to `iwd`:
+
+```bash
+sudo dnf install iwd
+
+# Stop and permanently disable wpa_supplicant
+sudo systemctl stop wpa_supplicant
+sudo systemctl mask wpa_supplicant
+
+# Tell NetworkManager to use iwd instead
+sudo tee /etc/NetworkManager/conf.d/wifi-backend.conf << 'EOF'
+[device]
+wifi.backend=iwd
+EOF
+
+sudo systemctl enable iwd.service
+sudo reboot
+```
+
+If WiFi breaks again after a subsequent reboot, the mask may not have fully taken. Run the `systemctl mask` and backend config steps again and reboot once more.
+
+---
+
 ### 5 GHz / WPA3 fix (if 5 GHz networks don't appear after connecting)
 
 ```bash
