@@ -121,6 +121,28 @@ If health is below ~80%, order the **A1582** battery before or alongside proceed
 
 ---
 
+## Before You Wipe: Update the Mac Firmware
+
+Apple ships this Mac's firmware (EFI boot ROM, SMC, and the Apple SSD's firmware) **only inside macOS updates**. Linux's firmware updater (`fwupd` / LVFS) has no Apple firmware, so once macOS is erased the firmware stays at whatever version it was. Update it first:
+
+1. In macOS, open **Software Update** and install everything up to the last macOS this model supports, **macOS Monterey 12.7.x**, plus any remaining security updates. Keep the charger connected; the firmware is flashed during the restart, which may show a progress bar or a long black screen. Don't interrupt it.
+2. Record the versions afterwards:
+   ```bash
+   system_profiler SPHardwareDataType | grep -E "Model Identifier|System Firmware Version|OS Loader Version|SMC Version"
+   ```
+   The model should read `MacBookPro12,1`. Run Software Update again until it reports nothing left, then note the System Firmware Version (Boot ROM).
+3. Check the firmware against Apple's known-good version:
+   ```bash
+   /usr/libexec/firmwarecheckers/eficheck/eficheck --integrity-check
+   ```
+   It should report no changes.
+
+**After Fedora is installed** you can still read the version: `sudo dmidecode -s bios-version` (it should match what you noted). Running `fwupdmgr refresh && fwupdmgr get-updates` is still worth it for other devices such as USB docks, but it won't offer Mac firmware.
+
+**If macOS is already erased:** start Internet Recovery (hold **Command+Option+R** at power-on), install Monterey onto an **external USB drive**, boot it, and run Software Update there. The firmware updates still apply to the Mac itself. Then erase the external drive.
+
+---
+
 ## Before You Wipe — Deauthorize Apple ID
 
 If you have an Apple ID signed in on this Mac, deauthorize it **before** erasing the drive. macOS ties purchases and iCloud data to hardware authorizations, and once the drive is wiped you cannot do this retroactively.
@@ -974,6 +996,7 @@ Items from [lakotamm's A1502 Fedora guide](https://github.com/lakotamm/Macbook_P
 - [ ] **Measure idle power** with `powertop` and check the CPU reaches C6/C7 (lakotamm: about 5.5 W idle, 8 W office work once it does).
 - [ ] **Consider running the display at 1080p** (scaled) if GNOME drops frames at 2560x1600; lakotamm found it smoother and better on battery.
 - [ ] **Optional hardware swaps** (lakotamm did both): a third-party NVMe SSD with an adapter (the Apple SSD's lack of link power management blocks C6/C7) and an Intel AX210 Wi-Fi card with an adapter (replaces the Broadcom BCM43602 and all of Step 7).
+- [ ] **Firmware up to date?** Follow [Before You Wipe: Update the Mac Firmware](#before-you-wipe-update-the-mac-firmware) and record the Boot ROM, OS Loader and SMC versions here.
 - [ ] **Optional, not recommended by default:** `mitigations=off` for a few percent more speed, at the cost of CPU security protections.
 
 Items from [vitaliebumbu's Fedora 44 guide](https://github.com/vitaliebumbu/fedora-macbook-pro-2015). It is for the **15-inch** Mid-2015 (MacBookPro11,4, Haswell), so check each against our 13-inch MacBookPro12,1 first. Its fan, charger, audio EQ and GRUB notes don't carry over. These do:
