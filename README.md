@@ -961,6 +961,21 @@ This is safe to do after `ssh-copy-id` since your regular user can still SSH in 
   - **Check it worked:** YouTube "Stats for nerds" should show `avc1` as the codec, and `intel_gpu_top` (package `igt-gpu-tools`) should show Video activity while CPU use stays low.
   - **Then:** correct the YouTube note under Media Applications, which currently says 4K plays well. 4K on YouTube is VP9 or AV1 only, so on this GPU it is decoded by the CPU.
 
+Items from [lakotamm's A1502 Fedora guide](https://github.com/lakotamm/Macbook_Pro_Early_2015_A1502_Linux_Fedora) (Fedora 44, kernel 7.1) not yet covered here:
+
+- [ ] **Fix `suspend-fix.service` (Step 12).** Writing a name to `/proc/acpi/wakeup` *toggles* it, so running the service before every sleep (`WantedBy=sleep.target`) flips LID0 and XHC1 on and off on alternate suspends. Run it once at boot instead (`WantedBy=multi-user.target`), as lakotamm does, and check with `cat /proc/acpi/wakeup` that LID0 shows `*disabled`.
+- [ ] **Decide deep sleep vs s2idle (Step 12).** We set `mem_sleep_default=s2idle`; lakotamm uses `deep` on AC and battery (via TLP `MEM_SLEEP_ON_*=deep`) and says deep sleep only works after the LID0 fix. Test both and compare battery drain overnight. With the Broadcom card in deep sleep, the Wi-Fi driver may need reloading after resume.
+- [ ] **Tune TLP (Step 14)** from [lakotamm's tlp.conf](https://github.com/lakotamm/Macbook_Pro_Early_2015_A1502_Linux_Fedora/blob/main/tlp.conf): `conservative` governor on battery, `PCIE_ASPM_ON_BAT=powersupersave`, Wi-Fi power saving on battery, sound power saving, and a GPU cap (800 MHz) in the power-saver profile.
+- [ ] **Undervolt with [throttled](https://github.com/erpalma/throttled)** using [lakotamm's throttled.conf](https://github.com/lakotamm/Macbook_Pro_Early_2015_A1502_Linux_Fedora/blob/main/throttled.conf): CPU core/cache/uncore -50 mV, GPU -30 mV. Cooler, quieter, longer battery. Back off the values if anything crashes.
+- [ ] **Compare mbpfan settings (Step 10)** with [lakotamm's mbpfan.conf](https://github.com/lakotamm/Macbook_Pro_Early_2015_A1502_Linux_Fedora/blob/main/mbpfan.conf) (min 0, max 5000 rpm, 56/70/105 °C, 1 s polling). Set `max_fan1_speed` from `cat /sys/devices/platform/applesmc.768/fan1_max` rather than guessing.
+- [ ] **Camera power: [facetimehd-toggle](https://github.com/lakotamm/facetimehd-toggle) (Step 9).** Keeps the FaceTime camera off at boot and before sleep, with a manual on switch, and handles its PCIe ASPM. Without it the CPU can't reach its deep idle states (C6/C7), which costs about 1 to 2 W at idle.
+- [ ] **Battery charge limit:** [applesmc-next](https://github.com/netlinux-ai/applesmc-next) (the netlinux-ai fork works with kernel 7.1+) plus the [Battery Health Charging](https://github.com/maniacx/Battery-Health-Charging/) GNOME extension, to stop at e.g. 80% when mostly plugged in.
+- [ ] **Speakers (Step 8):** lakotamm reports the built-in speakers working on kernel 7.1 and tunes them with an [Easy Effects](https://github.com/wwmm/easyeffects) profile ([Speakers.json](https://github.com/lakotamm/Macbook_Pro_Early_2015_A1502_Linux_Fedora/blob/main/Speakers.json)). Recheck whether Step 8's out-of-tree driver is still needed on a current kernel, then add the profile.
+- [ ] **Measure idle power** with `powertop` and check the CPU reaches C6/C7 (lakotamm: about 5.5 W idle, 8 W office work once it does).
+- [ ] **Consider running the display at 1080p** (scaled) if GNOME drops frames at 2560x1600; lakotamm found it smoother and better on battery.
+- [ ] **Optional hardware swaps** (lakotamm did both): a third-party NVMe SSD with an adapter (the Apple SSD's lack of link power management blocks C6/C7) and an Intel AX210 Wi-Fi card with an adapter (replaces the Broadcom BCM43602 and all of Step 7).
+- [ ] **Optional, not recommended by default:** `mitigations=off` for a few percent more speed, at the cost of CPU security protections.
+
 ## References
 
 - [snd_hda_macbookpro](https://github.com/davidjo/snd_hda_macbookpro) — CS8409 audio driver
