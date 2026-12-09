@@ -564,6 +564,8 @@ sudo dnf remove libva-intel-media-driver
 sudo dnf install libva-intel-driver libavcodec-freeworld
 ```
 
+> **To do:** this GPU decodes only H.264 in hardware, and YouTube sends VP9 or AV1 by default. See [To Do: enhanced-h264ify](#to-do).
+
 ---
 
 ## Step 16 — Bluetooth
@@ -950,6 +952,14 @@ sudo systemctl restart sshd
 This is safe to do after `ssh-copy-id` since your regular user can still SSH in and use `sudo`.
 
 ---
+
+## To Do
+
+- [ ] **Install [enhanced-h264ify](https://github.com/alextrv/enhanced-h264ify) in the browser** (Chromium and Firefox; MIT licence).
+  - **Why:** the Iris 6100 (Broadwell) can hardware-decode H.264 but not VP9 or AV1. YouTube serves VP9 or AV1 by default, so playback falls back to the CPU, which runs hot and spins up the fan. The extension blocks the codecs you choose (VP9 and AV1, maybe VP8), so YouTube serves H.264 and Step 15's VA-API decode is used.
+  - **Trade-off:** YouTube only offers H.264 up to 1080p, so 1440p and 4K disappear. That's fine on the 2560x1600 Retina screen for most viewing.
+  - **Check it worked:** YouTube "Stats for nerds" should show `avc1` as the codec, and `intel_gpu_top` (package `igt-gpu-tools`) should show Video activity while CPU use stays low.
+  - **Then:** correct the YouTube note under Media Applications, which currently says 4K plays well. 4K on YouTube is VP9 or AV1 only, so on this GPU it is decoded by the CPU.
 
 ## References
 
