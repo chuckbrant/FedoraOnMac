@@ -52,6 +52,73 @@ A complete step-by-step guide for installing Fedora Linux on a **MacBook Pro 13"
 
 ---
 
+## Step 0 — Check Battery Health Before You Begin
+
+A 2015 MacBook battery has a rated lifespan of **1000 charge cycles**. Before investing time in a full Linux setup, confirm the battery is worth keeping — a degraded battery is cheap and easy to replace now, far harder to deal with after the fact.
+
+There are three ways to check, ordered by when you can do them.
+
+### Option A — From macOS (most detailed — do this before wiping)
+
+Open Terminal in macOS and run:
+
+```bash
+system_profiler SPPowerDataType | grep -E "Cycle Count|Condition|Maximum Capacity|Full Charge"
+```
+
+Or open **Apple menu → About This Mac → System Report → Power**. Look for:
+
+| Field | Healthy value |
+|---|---|
+| Cycle Count | Under 1000 |
+| Condition | Normal |
+| Maximum Capacity | Above ~80% |
+
+**Condition meanings:**
+- `Normal` — battery is healthy
+- `Replace Soon` — capacity is declining, plan for replacement
+- `Replace Now` / `Service Battery` — replace before or immediately after install
+
+> If you see anything other than `Normal`, order a replacement battery now. The A1502 uses the **A1493** battery. iFixit sells them with the required pentalobe and tri-wing screwdrivers included. Replacement is straightforward (about 20 minutes).
+
+---
+
+### Option B — Apple Diagnostics (no OS needed)
+
+Hold **`D`** immediately at power-on (before the chime fades). Apple's built-in hardware test runs automatically.
+
+A failing battery will produce error code **`PPT004`** or similar. This is a pass/fail check only — no percentage or cycle count. Use Option A for real detail.
+
+---
+
+### Option C — From the Fedora Live USB (after booting, before installing)
+
+If macOS is already gone, boot the Fedora USB (see Step 4) and run from the live environment before clicking "Install to Hard Drive":
+
+```bash
+upower -i $(upower -e | grep battery)
+```
+
+Look at:
+- `energy-full` vs `energy-full-design` — ratio is your health percentage
+- `charge-cycles` — number of full cycles used
+
+For raw numbers and a calculated health percentage:
+
+```bash
+# Health percentage
+FULL=$(cat /sys/class/power_supply/BAT0/charge_full)
+DESIGN=$(cat /sys/class/power_supply/BAT0/charge_full_design)
+echo "Battery health: $(awk "BEGIN {printf \"%.1f%%\", ($FULL/$DESIGN)*100}")"
+
+# Cycle count
+cat /sys/class/power_supply/BAT0/cycle_count
+```
+
+If health is below ~80%, order the **A1493** battery before or alongside proceeding with this guide. The install will work fine — this is just about whether the hardware is worth the effort.
+
+---
+
 ## Step 1 — Download Fedora
 
 Download the latest **Fedora Workstation** ISO from [fedoraproject.org](https://fedoraproject.org/workstation/download/).
@@ -479,6 +546,12 @@ Pairing works normally via **Settings → Bluetooth**.
 After completing all steps, verify each component:
 
 ```bash
+# Battery health
+FULL=$(cat /sys/class/power_supply/BAT0/charge_full)
+DESIGN=$(cat /sys/class/power_supply/BAT0/charge_full_design)
+echo "Battery health: $(awk "BEGIN {printf \"%.1f%%\", ($FULL/$DESIGN)*100}")"
+cat /sys/class/power_supply/BAT0/cycle_count   # cycles used
+
 # WiFi
 nmcli device status
 
