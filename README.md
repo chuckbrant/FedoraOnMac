@@ -735,6 +735,90 @@ gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,max
 
 ---
 
+## Step 18 — Applications & Home Lab Connectivity
+
+### Tailscale (most important — joins your home lab overlay network)
+
+Your home lab runs a Tailscale overlay (`taild799e.ts.net`). Once the MacBook joins as a node, every device — Proxmox, NASes, Mac mini, Home Assistant — is reachable by Tailscale hostname from anywhere, without VPN config or port forwarding.
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo systemctl enable --now tailscaled
+sudo tailscale up
+```
+
+A browser window opens to authenticate. After that, `tailscale status` shows all your nodes.
+
+---
+
+### Remmina — Remote Desktop / Screen Sharing client
+
+Remmina handles VNC (Mac mini Screen Sharing), RDP, and SSH in one app with saved connection profiles.
+
+```bash
+sudo dnf install remmina remmina-plugins-vnc remmina-plugins-rdp
+```
+
+To connect to the Mac mini via Screen Sharing:
+- Protocol: **VNC**
+- Server: `mac-mini-hostname.taild799e.ts.net` (or LAN IP)
+- Port: `5900`
+- Use the macOS Screen Sharing password set in **System Settings → Sharing → Screen Sharing**
+
+JetKVM requires no install — access it via browser at its LAN or Tailscale IP.
+
+---
+
+### Claude Code
+
+```bash
+# Install Node.js first (required)
+sudo dnf install nodejs npm
+
+# Install Claude Code
+npm install -g @anthropic-ai/claude-code
+
+# Verify
+claude --version
+```
+
+Claude Code in a terminal on the MacBook can SSH into Proxmox, manage LXC containers, interact with Home Assistant, and control the Mac mini — same as on your current Mac.
+
+---
+
+### Media Applications
+
+```bash
+# Enable Flatpak (Fedora Workstation has this by default, but confirm)
+flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+
+# Spotify
+flatpak install flathub com.spotify.Client
+
+# Jellyfin Media Player (better than browser for transcoding negotiation)
+flatpak install flathub com.github.iwalton3.jellyfin-media-player
+
+# Chromium (better YouTube codec support than Firefox on Fedora)
+sudo dnf install chromium
+```
+
+> **YouTube note:** Step 15 already installs `libavcodec-freeworld` which enables hardware-accelerated H.264 decode. Combined with Chromium, YouTube 4K playback works well on the Intel Iris 6100.
+
+---
+
+### Codec extras for media playback
+
+```bash
+# Full multimedia codec support (MP3, AAC, FLAC, various video formats)
+sudo dnf install \
+  gstreamer1-plugins-good \
+  gstreamer1-plugins-bad-free \
+  gstreamer1-plugin-openh264 \
+  ffmpeg
+```
+
+---
+
 ## Remote Access Setup (SSH for Assisted Install)
 
 If you want to SSH into the Fedora machine from another computer to run the post-install steps remotely (e.g., via Claude Code), do this immediately after first boot:
