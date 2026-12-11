@@ -572,6 +572,80 @@ TLP works automatically after installation with good defaults. Run `sudo tlp-sta
 
 ---
 
+## Step 14b: Fast Boot (Optional)
+
+The goal: power button to login screen as fast as this Mac allows. On this guide's setup the boot runs through four stages, and each can add dead time:
+
+**Apple firmware → rEFInd → GRUB → Fedora (kernel, then services)**
+
+Measure first and after, so you know what each change bought:
+
+```bash
+systemd-analyze                     # time in kernel and userspace (Apple's firmware may not report its share)
+systemd-analyze blame | head -n 10  # slowest services first
+```
+
+### 1. Apple firmware: stop it looking for macOS
+
+With macOS gone, the firmware can sit on a blank screen for 15 to 30 seconds looking for the old startup disk before it hands over.
+
+- Check the boot order from Fedora. rEFInd (or Fedora, if you later drop rEFInd) should be first:
+
+  ```bash
+  sudo efibootmgr                     # shows BootOrder and the entries
+  sudo efibootmgr -o XXXX,YYYY        # set the order, using the numbers it listed
+  ```
+
+- If it still pauses: hold **Option** at power-on, highlight the rEFInd (or "EFI Boot") entry, and press **Control+Enter**. That makes it the permanent startup disk. Doing it from macOS Recovery with `bless` works too.
+- Do not reset NVRAM (Command+Option+P+R) afterwards: it clears this boot order and brings the delay back.
+
+### 2. rEFInd: shorten its picker
+
+rEFInd shows its own menu with a countdown (20 seconds unless changed), which is usually the biggest single delay. Edit its config on the EFI partition:
+
+```bash
+sudo nano /boot/efi/EFI/refind/refind.conf
+```
+
+- `timeout 1` waits one second; `timeout -1` boots the default at once, and holding a key at power-on still brings up the menu.
+- `default_selection "Fedora"` (any word from the Fedora entry's name) so the right entry is the default.
+
+### 3. GRUB: cut its countdown
+
+Fedora's GRUB waits 5 seconds on the kernel list.
+
+```bash
+sudo nano /etc/default/grub         # change GRUB_TIMEOUT=5 to GRUB_TIMEOUT=1
+sudo grub2-mkconfig -o /boot/grub2/grub.cfg
+```
+
+Keep it at **1**, not 0, on this Mac: if a kernel update breaks the Broadcom `wl` driver (Step 7) or the camera module (Step 9), that one second is the chance to pick the previous kernel. (With the JetKVM attached, the key can be pressed remotely.)
+
+### 4. Fedora: don't wait for Wi-Fi
+
+Boot can stall waiting for the network before the login screen. Unless something at startup needs the network (NFS or SMB mounts), Wi-Fi can connect in the background instead:
+
+```bash
+sudo systemctl disable NetworkManager-wait-online.service
+```
+
+### 5. Trim what `systemd-analyze blame` shows
+
+Common ones on a laptop, safe to turn off if you don't use them:
+
+```bash
+sudo systemctl disable --now ModemManager.service   # cellular modems: this Mac has none
+sudo systemctl disable --now cups.service           # printing: only if you never print
+```
+
+Optional and minor: cap the journal in `/etc/systemd/journald.conf` with `SystemMaxUse=50M`. It keeps logs small; the effect on boot time is small.
+
+**What to expect:** the internal SSD is a fast PCIe drive (on this 2015 model it is AHCI, not NVMe), so roughly 8 to 12 seconds from GRUB to the login screen is a reasonable target. Record the `systemd-analyze` numbers before and after in the checklist below.
+
+Sources: [Fedora: GRUB timeout](https://discussion.fedoraproject.org/t/after-the-last-update-grub-timeout-was-set-to-5-seconds/90538), [Fedora: NetworkManager-wait-online holds up boot](https://discussion.fedoraproject.org/t/networkmanager-wait-online-service-holds-up-boot/172609), [Fedora: slow boot, NetworkManager and plocate](https://discussion.fedoraproject.org/t/slow-boot-network-manager-and-plocate/179850), [Thomas-Krenn: reducing boot time with GRUB_TIMEOUT](https://www.thomas-krenn.com/en/wiki/Reduction_of_Linux_boot_time_-_Adjust_GRUB_TIMEOUT), [Defaults that slow down Linux boot](https://www.grzegorzdrozd.pl/2026/05/defaults-that-slow-down-linux-boot/), [Fedora boot time](https://www.slavisa-jovanovic.com/post/fedora-boottime/).
+
+---
+
 ## Step 15 — Hardware Video Decode
 
 Intel Iris 6100 supports hardware-accelerated H.264. Fedora ships a driver that doesn't expose the right VA-API for this GPU. Fix it:
@@ -1010,6 +1084,7 @@ Items from [vitaliebumbu's Fedora 44 guide](https://github.com/vitaliebumbu/fedo
 - [ ] **Vitals GNOME extension** (Step 17): temperatures, fan speed and power in the top bar. Useful while tuning fans and undervolting. [Their settings](https://github.com/vitaliebumbu/fedora-macbook-pro-2015/blob/main/docs/vitals.md).
 - [ ] **mpv with hardware decoding** for local video ([mpv.conf](https://github.com/vitaliebumbu/fedora-macbook-pro-2015/blob/main/mpv/mpv.conf)), to use Step 15's H.264 decode outside the browser.
 - [ ] **Optional:** slower two-finger scrolling with [gascroll](https://github.com/vitaliebumbu/fedora-macbook-pro-2015/blob/main/docs/touchpad.md) if scrolling feels too fast; lid-suspend policy and idle timeouts ([suspend.md](https://github.com/vitaliebumbu/fedora-macbook-pro-2015/blob/main/docs/suspend.md)); MagSafe plug/unplug chime ([power-chime](https://github.com/vitaliebumbu/fedora-macbook-pro-2015/tree/main/audio/power-chime)); automatic cache cleanup timers ([storage.md](https://github.com/vitaliebumbu/fedora-macbook-pro-2015/blob/main/docs/storage.md)).
+- [ ] **Fast boot (Step 14b):** firmware boot order, rEFInd `timeout`, GRUB to 1 s, NetworkManager-wait-online off; note `systemd-analyze` before and after here.
 
 ## References
 
