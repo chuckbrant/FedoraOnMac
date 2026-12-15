@@ -1049,6 +1049,45 @@ This is safe to do after `ssh-copy-id` since your regular user can still SSH in 
 
 ---
 
+
+### Keep mac running with lid closed
+
+
+Yes, you can keep a 13-inch MacBook Pro (A1502) running with the lid closed, though the exact method depends on whether you are running macOS or Linux (such as Fedora).
+
+On Linux (Fedora / GNOME)
+
+Because you are likely using Linux on your A1502, you can override the lid-close sleep behavior via systemd-logind so it stays awake even without an external monitor or power cable attached:
+1. Open a terminal and edit the logind configuration file:bash
+sudo nano /etc/systemd/logind.conf
+Use code with caution.
+2. Find the following lines, uncomment them (remove the #), and set them to ignore:ini
+HandleLidSwitch=ignore
+HandleLidSwitchExternalPower=ignore
+HandleLidSwitchDocked=ignore
+Use code with caution.
+3. Save the file (Ctrl+O, Enter, Ctrl+X) and apply the changes (note: this will log you out of your current desktop session):bash
+sudo systemctl restart systemd-logind
+Use code with caution.
+(Tip: If you use GNOME Tweaks, you can also toggle off "Suspend when laptop lid is closed" under the General tab, though editing logind.conf works reliably at the system level even when no external display is plugged in.)
+
+On macOS (Clamshell Mode)
+
+If you are booting into macOS, Apple restricts lid-closed operation to Clamshell Mode, which requires three conditions to be met simultaneously:
+• Power: Connected to a MagSafe 2 power adapter.
+• Display: Connected to an external monitor.
+• Peripherals: Connected to an external keyboard and mouse/trackpad (USB or Bluetooth).
+(If you want to run macOS with the lid closed on battery or without an external monitor, you will need a third-party utility like Amphetamine or the terminal command sudo pmset -a disablesleep 1—just remember to re-enable sleep afterward so it doesn't overheat in a bag.)
+
+Thermal Caveat
+
+The A1502 pulls intake air through the side vents and exhausts heat out the rear hinge vent, while also dissipating some heat through the aluminum keyboard deck. Under light loads (SSH, headless server tasks, audio playback), running with the lid closed is completely fine, though heavy sustained CPU loads will cause the fans to spin up faster than usual.
+Are you planning to use the A1502 headless on battery or docked to an external monitor? Let me know if you also want help configuring the screen backlight to turn off automatically when the lid shuts on Linux.
+
+
+
+
+
 ## To Do
 
 - [ ] **Install [enhanced-h264ify](https://github.com/alextrv/enhanced-h264ify) in the browser** (Chromium and Firefox; MIT licence).
