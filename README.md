@@ -516,6 +516,9 @@ sudo grubby --update-kernel=ALL --args="\
   i915.enable_dpcd_backlight=1"
 
 sudo reboot
+
+seems broken, undo
+sudo grubby --update-kernel=ALL --remove-args="\ nvme_core.default_ps_max_latency_us=0 nvme.noacpi=1 mem_sleep_default=s2idle acpi_backlight=native video.use_native_backlight=1 i915.enable_dpcd_backlight=1"
 ```
 
 These parameters:
