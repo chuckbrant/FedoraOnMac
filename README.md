@@ -4,7 +4,7 @@ A complete step-by-step guide for installing Fedora Linux on a **MacBook Pro 13"
 
 **Hardware this guide targets:**
 - Model: MacBook Pro 13-inch, Early 2015 (A1502)
-- CPU: Intel Core i5-5257U or i7-5557U (Broadwell, 5th gen)
+- CPU: Intel Core i5-5257U (Broadwell, 5th gen)
 - GPU: Intel Iris Graphics 6100 (integrated only — this is *not* the dGPU model)
 - RAM: 8 GB
 - Storage: 256 GB PCIe SSD (Apple proprietary connector)
